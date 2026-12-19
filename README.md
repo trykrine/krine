@@ -30,14 +30,6 @@ Most coding platforms test one thing: writing a fresh function in a blank file. 
 
 Coding platforms and hiring tests lean heavily on writing new code from scratch. That skill matters, but it is a small slice of the week. The bigger slice is reading, debugging and reviewing code that already exists, and almost nobody practises it on purpose.
 
-| The usual test | The job, and Krine |
-|---|---|
-| Write a function from a blank file | Work inside code that already exists |
-| A puzzle you will rarely meet at work, solved from zero | Read a production log and find the root cause |
-| Clean input, one right answer, a hidden test that says pass or fail | Review a pull request and point to the line that will break |
-| Rewards recalling tricks over reading, tracing and judging code | Choose the patch that is safe to ship, not just one that compiles |
-| Experienced engineers who don't grind puzzles get filtered out | See a breakdown of skills, not a single pass or fail |
-
 ### Look at an ordinary engineering week
 
 <img alt="An ordinary engineering week. Most tasks are reading, reviewing and debugging. Only a few are writing new code." src="docs-lite/week.svg" width="100%">
@@ -70,59 +62,6 @@ Every challenge follows the same three steps an engineer takes when something br
 
 <p align="center"><img src="docs-lite/divider.svg" width="100%" alt=""></p>
 
-## Try one right here
-
-A real Bug Hunt incident, in about 90 seconds. No account needed.
-
-> **SEV-2 · order-service · production**
-> After a deploy, a few customers report seeing someone else's order history. The cache was hit, the request looked normal, and the wrong user's data came back.
-
-**Evidence: logs**
-
-```text
-14:02:11 INFO  GET /api/orders user=4471 -> cache MISS key=orders
-14:02:11 INFO  GET /api/orders user=4471 -> 200 (12 orders), cached key=orders
-14:02:13 INFO  GET /api/orders user=8810 -> cache HIT  key=orders
-14:02:13 INFO  GET /api/orders user=8810 -> 200 (12 orders)
-14:02:14 WARN  user=8810 opened order A-55120, owner=4471
-14:02:19 ERROR support ticket #6031 "I can see someone else's orders"
-```
-
-**Evidence: code**
-
-```java
-@Service
-public class OrderService {
-
-  @Cacheable(value = "orders", key = "'orders'")
-  public List<Order> findOrders(Long userId) {
-    return repo.findByUserIdOrderByCreatedAtDesc(userId);
-  }
-
-  @CacheEvict(value = "orders", allEntries = true)
-  public Order place(Long userId, Cart cart) {
-    return repo.save(Order.from(userId, cart));
-  }
-}
-```
-
-**Your turn.** Where is it failing? What went wrong? Which log line proves it?
-
-<details>
-<summary><b>Show the diagnosis</b></summary>
-<br>
-
-- **Where:** the cache.
-- **What went wrong:** a key collision. The cache key is the constant `'orders'`, so every user shares one cache entry.
-- **Proof:** log line 5. User 8810 opened an order owned by 4471, served from the entry user 4471 cached.
-- **The patch to ship:** `key = "#userId"`, so each user gets their own entry. Switching the cache off would also stop the leak, but it hides the cause and costs you the cache.
-
-</details>
-
-This is one of the incidents in the Daily Bug. [Play the next one on Krine →](https://www.trykrine.com)
-
-<p align="center"><img src="docs-lite/divider.svg" width="100%" alt=""></p>
-
 ## What we believe
 
 <img alt="Production first. Judgement over recall. One signal for both sides." src="docs-lite/principles.svg" width="100%">
@@ -134,10 +73,6 @@ This is one of the incidents in the Daily Bug. [Play the next one on Krine →](
 | For developers | For companies (coming later) |
 |---|---|
 | **Practise the job you will actually do.** A new Daily Bug every day, pull requests to review and duels to race. Free to play, and every solve earns K-Bits. | **Hire on how people debug, not what they memorised.** Assess candidates on real incidents and pull requests, then compare them on one clear report each. |
-
-## Practice stays free
-
-No subscriptions. No single-number verdicts. No trick puzzles. Developers play for free and can top up K-Bits when they want extras.
 
 <p align="center"><img src="docs-lite/divider.svg" width="100%" alt=""></p>
 
@@ -151,9 +86,7 @@ No subscriptions. No single-number verdicts. No trick puzzles. Developers play f
 
 ## How it is built
 
-- **The server is the judge.** The client never decides correctness, time taken or XP. Answers, traps and accepted ranges are not sent to a player until they have earned the reveal.
-- **Additive migrations.** Every schema change is a new Flyway migration with nullable columns, so older content keeps working.
-- **Evidence, not verdicts.** Where Krine shows a skill breakdown, it shows evidence and leaves the decision to people.
+The server is the judge: the client never decides correctness, time or XP, and answers are not sent to a player until they have earned the reveal. Every schema change is an additive Flyway migration, so older content keeps working.
 
 ```mermaid
 flowchart LR
@@ -211,21 +144,9 @@ It is planned for later: assess candidates on real incidents and pull requests a
 
 ## Join the team
 
-Krine's content is written by admins who have real engineering experience. If that is you, we would like to hear from you.
+Krine's incidents, pull requests and docs are written by admins with real engineering experience: **Arena admin**, **Docs admin** and **Blog admin**. **Applications open soon.** Follow [@trykrine](https://x.com/trykrine) on X to hear first.
 
-| Role | What you would do |
-|---|---|
-| **Arena admin** | Write Bug Hunt incidents and PR Arena pull requests |
-| **Docs admin** | Write and maintain programming docs and learning roadmaps |
-| **Blog admin** | Write posts and changelog entries |
-
-**Applications open soon.** Follow [@trykrine](https://x.com/trykrine) on X to hear first. Every application is reviewed by hand.
-
-## Contributing and security
-
-Found a wrong fact, or have an idea for an incident or a PR? Open an issue and **do not include personal details**. Report security problems privately to **security@trykrine.com**, never in a public issue.
-
-This repository is the public home of the Krine product overview. The screens in the tour come from the product design and use sample data.
+**Security:** report problems privately to **security@trykrine.com**, never in a public issue. Screens in this README come from the product design and use sample data.
 
 <a href="https://www.trykrine.com"><img alt="Better engineering starts with better signals. Start your first incident." src="docs-lite/closing.svg" width="100%"></a>
 
