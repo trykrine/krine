@@ -70,6 +70,59 @@ Every challenge follows the same three steps an engineer takes when something br
 
 <p align="center"><img src="docs-lite/divider.svg" width="100%" alt=""></p>
 
+## Try one right here
+
+A real Bug Hunt incident, in about 90 seconds. No account needed.
+
+> **SEV-2 · order-service · production**
+> After a deploy, a few customers report seeing someone else's order history. The cache was hit, the request looked normal, and the wrong user's data came back.
+
+**Evidence: logs**
+
+```text
+14:02:11 INFO  GET /api/orders user=4471 -> cache MISS key=orders
+14:02:11 INFO  GET /api/orders user=4471 -> 200 (12 orders), cached key=orders
+14:02:13 INFO  GET /api/orders user=8810 -> cache HIT  key=orders
+14:02:13 INFO  GET /api/orders user=8810 -> 200 (12 orders)
+14:02:14 WARN  user=8810 opened order A-55120, owner=4471
+14:02:19 ERROR support ticket #6031 "I can see someone else's orders"
+```
+
+**Evidence: code**
+
+```java
+@Service
+public class OrderService {
+
+  @Cacheable(value = "orders", key = "'orders'")
+  public List<Order> findOrders(Long userId) {
+    return repo.findByUserIdOrderByCreatedAtDesc(userId);
+  }
+
+  @CacheEvict(value = "orders", allEntries = true)
+  public Order place(Long userId, Cart cart) {
+    return repo.save(Order.from(userId, cart));
+  }
+}
+```
+
+**Your turn.** Where is it failing? What went wrong? Which log line proves it?
+
+<details>
+<summary><b>Show the diagnosis</b></summary>
+<br>
+
+- **Where:** the cache.
+- **What went wrong:** a key collision. The cache key is the constant `'orders'`, so every user shares one cache entry.
+- **Proof:** log line 5. User 8810 opened an order owned by 4471, served from the entry user 4471 cached.
+- **The patch to ship:** `key = "#userId"`, so each user gets their own entry. Switching the cache off would also stop the leak, but it hides the cause and costs you the cache.
+
+</details>
+
+This is one of the incidents in the Daily Bug. [Play the next one on Krine →](https://www.trykrine.com)
+
+<p align="center"><img src="docs-lite/divider.svg" width="100%" alt=""></p>
+
 ## What we believe
 
 <img alt="Production first. Judgement over recall. One signal for both sides." src="docs-lite/principles.svg" width="100%">
